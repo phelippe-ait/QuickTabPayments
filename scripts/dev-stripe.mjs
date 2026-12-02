@@ -43,7 +43,10 @@ function loadEnv(path) {
 }
 
 function hasStripeCli() {
-  const probe = spawnSync("stripe", ["--version"], { stdio: "ignore" });
+  const probe = spawnSync("stripe", ["--version"], {
+    stdio: "ignore",
+    shell: process.platform === "win32",
+  });
   return !probe.error && probe.status === 0;
 }
 
@@ -68,6 +71,7 @@ if (!secretKey) {
 const useNpx = !hasStripeCli();
 const command = useNpx ? "npx" : "stripe";
 const prefix = useNpx ? ["-y", "@stripe/cli"] : [];
+const spawnOptions = { stdio: "inherit", shell: process.platform === "win32" };
 if (useNpx) {
   console.log("Stripe CLI not found; using `npx @stripe/cli` (first run downloads it).");
 }
@@ -75,7 +79,7 @@ if (useNpx) {
 const printed = spawnSync(
   command,
   [...prefix, "listen", "--api-key", secretKey, "--print-secret"],
-  { encoding: "utf8" },
+  { encoding: "utf8", shell: process.platform === "win32" },
 );
 
 if (printed.error || printed.status !== 0) {
@@ -111,7 +115,7 @@ const child = spawn(
     "--events",
     EVENTS,
   ],
-  { stdio: "inherit" },
+  spawnOptions,
 );
 
 child.on("exit", (code) => process.exit(code ?? 0));
