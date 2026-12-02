@@ -18,11 +18,14 @@
     "dev:api": "tsx scripts/dev-api.ts",
     "dev:api:vercel": "vercel dev --listen 3001",
     "dev:all": "concurrently -n web,api \"npm run dev\" \"npm run dev:api\"",
-    "dev:stripe": "stripe listen --forward-to http://127.0.0.1:3001/api/webhooks/stripe --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded",
+    "dev:stripe": "node scripts/dev-stripe.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "db:bundle": "node scripts/build-schema-bundle.mjs",
-    "db:export": "bash scripts/export-db.sh"
+    "db:ping": "node scripts/ping-db.mjs",
+    "db:export": "bash scripts/export-db.sh",
+    "db:export:prompt": "bash scripts/export-db-prompt.sh",
+    "submission:zip": "bash scripts/make-submission.sh"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^7.0.1",

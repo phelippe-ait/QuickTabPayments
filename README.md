@@ -6,34 +6,99 @@ Customers scan a physical QR code and open the restaurant's menu directly in the
 
 QuickTab is designed as a tool for individual restaurants rather than a marketplace. Each restaurant can have its own website and table-level QR codes.
 
-## For the reviewer — quick start
+## Submission quick start
 
-This submission includes a preconfigured `.env.local` file with the demo Supabase
-project URL and publishable key, plus a `DEMO_CREDENTIALS.md` file with the demo
-accounts.
+This ZIP is the complete runnable application. It includes a preconfigured
+`.env.local`, the demo account list (`DEMO_CREDENTIALS.md`), and the database
+export files (`supabase/auth_data.sql`, `supabase/public_data.sql`). The
+companion `QuickTabPayments-database.zip` contains the schema and demo data in
+a restore-ready layout.
 
-1. Install **Node.js 22.12 or newer** (LTS recommended) and npm.
-2. From the project folder, install dependencies:
-   ```bash
-   npm ci
-   ```
-3. Start the development server (Vite + local API functions):
-   ```bash
-   npm run dev:all
-   ```
-   `npm run dev` still works for menu browsing; checkout payments need the API
-   runner and Stripe test keys. See "Stripe payments" below.
-4. Open <http://localhost:5173/>.
-5. Sign in at <http://localhost:5173/admin> using the account details in
-   `DEMO_CREDENTIALS.md`.
+### 1. Install Node.js
 
-If you received the project through GitHub instead of the submission folder,
-`.env.local` and `DEMO_CREDENTIALS.md` are **not** included: they are git-ignored
-on purpose. Ask the author for those files.
+Install **Node.js 22.12 or newer** (LTS recommended) and npm. Check the
+versions:
 
-The hosted Supabase project must be online. Free Supabase projects pause after
-a period of inactivity; if the app shows connection errors, the project owner
-must unpause it in the Supabase dashboard.
+```bash
+node -v
+npm -v
+```
+
+### 2. Install dependencies
+
+From the project folder:
+
+```bash
+npm ci
+```
+
+`npm install` also works, but `npm ci` reproduces the exact dependency versions
+used for the submission.
+
+### 3. Start the app
+
+```bash
+npm run dev:all
+```
+
+Vite prints the local URL, normally <http://localhost:5173/>. Open it in a
+browser.
+
+### 4. Sign in (optional)
+
+Open <http://localhost:5173/admin> and use one of the accounts in
+`DEMO_CREDENTIALS.md`. The customer app works as a guest, so you can browse,
+order, and track an order without signing in.
+
+### Card payments (test mode)
+
+Card checkout is fully implemented. To complete a test payment locally, open a
+second terminal and run:
+
+```bash
+npm run dev:stripe
+```
+
+Leave it running, then pay with `4242 4242 4242 4242`, any future expiry, and
+any CVC.
+
+**No Stripe account or login is required.** The command uses the test-mode
+secret key in `.env.local` and forwards Stripe events to the local API. If the
+global Stripe CLI is not installed it downloads it through `npx`. It also
+refreshes `STRIPE_WEBHOOK_SECRET` in `.env.local`; if `npm run dev:all` was
+already running, restart it once so the API loads the current secret.
+
+Without `npm run dev:stripe`, checkout still mounts the card form and creates
+the order, but the order stays **pending** because Stripe cannot confirm the
+payment. The rest of the app (menu, cart, admin, staff, order creation) works
+without it. See "Stripe payments" below for the details.
+
+### Database
+
+The app is preconfigured to use the hosted demo database in `.env.local`, so
+**no database import is required to run it**. The companion
+`QuickTabPayments-database.zip` contains the schema and demo data for review,
+or for restoring the project into a new Supabase project. See
+[Database setup](#database-setup) below.
+
+### Keeping the demo database online
+
+The hosted Supabase project is on the free plan and pauses after about a week
+of inactivity. A scheduled GitHub Action pings it every two days. If the app
+shows connection errors before that runs, the project owner must unpause it in
+the Supabase dashboard. Only the project owner can do that.
+
+GitHub disables scheduled workflows after roughly 60 days of repository
+inactivity. If grading may happen later than that, the project owner can run
+the workflow manually from the Actions tab or use a free uptime monitor to
+request the Supabase REST endpoint every few minutes.
+
+### GitHub
+
+The GitHub repository is not part of this submission. If you received the
+project through GitHub instead of the submission ZIP, `.env.local` and
+`DEMO_CREDENTIALS.md` are **not** included: they are git-ignored on purpose.
+Ask the author for those files.
 
 ## Project Goals
 
@@ -235,7 +300,7 @@ Add to `.env.local` (and to Vercel → Environment Variables for deploys):
 ```env
 VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...   # bundled, safe in the browser
 STRIPE_SECRET_KEY=sk_test_...             # server only
-STRIPE_WEBHOOK_SECRET=whsec_...           # from `stripe listen`
+STRIPE_WEBHOOK_SECRET=whsec_...           # refreshed by `npm run dev:stripe`
 SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_ANON_KEY=<publishable / anon key>
 SUPABASE_SERVICE_ROLE_KEY=<service_role key>  # server only, bypasses RLS
@@ -247,9 +312,32 @@ same handlers on `http://127.0.0.1:3001`. No Vercel login is needed for local
 development; `npm run dev:api:vercel` is available if you specifically want to
 test through `vercel dev`.
 
+Start the app and the local API in one terminal:
+
 ```bash
 npm run dev:all
-npm run dev:stripe   # or: stripe listen --forward-to http://127.0.0.1:3001/api/webhooks/stripe --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded
+```
+
+Then forward Stripe test-mode webhooks in a second terminal:
+
+```bash
+npm run dev:stripe
+```
+
+`dev:stripe` reads `STRIPE_SECRET_KEY` from `.env.local`, uses the global
+`stripe` CLI when it is installed (otherwise it runs `npx -y @stripe/cli`),
+refreshes `STRIPE_WEBHOOK_SECRET` in `.env.local`, and forwards
+`payment_intent.succeeded`, `payment_intent.payment_failed`, and
+`charge.refunded` to `http://127.0.0.1:3001/api/webhooks/stripe`. No Stripe
+login or account is needed; the included key is test mode. If `dev:all` was
+already running when the secret was refreshed, restart it once.
+
+The manual equivalent is:
+
+```bash
+stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .env.local | cut -d= -f2)" \
+  --forward-to http://127.0.0.1:3001/api/webhooks/stripe \
+  --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded
 ```
 
 If `VITE_STRIPE_PUBLISHABLE_KEY` is empty, checkout shows an honest
@@ -445,6 +533,13 @@ DATABASE_URL='postgresql://postgres.<ref>:<password>@<host>:5432/postgres' \
   npm run db:export
 ```
 
+Or use the password-prompt helper, which reads the password silently and never
+stores it:
+
+```bash
+npm run db:export:prompt
+```
+
 Use the connection string from **Supabase Dashboard → Project Settings →
 Database**. Use the direct connection string if available, or the session
 pooler string on IPv4-only networks. The export produces two files:
@@ -454,9 +549,10 @@ pooler string on IPv4-only networks. The export produces two files:
 | `supabase/auth_data.sql` | `auth.users` + `auth.identities` | Working local logins |
 | `supabase/public_data.sql` | All `public` schema data (restaurant, menu, tables, orders, payments, refunds, profiles) | App data |
 
-Both files are git-ignored. Include them in the folder/ZIP you give to the
-reviewer, but do **not** publish them: `auth_data.sql` contains password
-hashes.
+Both files are git-ignored. The submission ZIP includes them, and the companion
+`QuickTabPayments-database.zip` packages them with `01_schema.sql`,
+`02_auth_users.sql`, `03_app_data.sql`, and a one-run `quicktab_full.sql`.
+Do **not** publish them: `auth_data.sql` contains password hashes.
 
 The SQL dump does not include files stored in Supabase Storage (for example,
 images uploaded through the admin UI). The demo café uses the local
@@ -579,7 +675,11 @@ QuickTabPayments/
 ├── public/                     # Static assets served as-is
 ├── scripts/
 │   ├── build-schema-bundle.mjs # Generates supabase/schema.sql
-│   └── export-db.sh            # Exports hosted data for local import
+│   ├── dev-stripe.mjs          # Local Stripe webhook forwarding (no login)
+│   ├── export-db.sh            # Exports hosted data for local import
+│   ├── export-db-prompt.sh     # Same export with a silent password prompt
+│   ├── make-submission.sh      # Builds the Canvas app/database ZIPs
+│   └── ping-db.mjs             # Keep-alive/health check for Supabase
 ├── src/
 │   ├── apps/
 │   │   ├── customer/           # Customer app (QR menu, cart, checkout, tracking)
@@ -606,6 +706,7 @@ QuickTabPayments/
 │   └── public_data.sql         # Exported public data (git-ignored)
 ├── .env.example
 ├── .env.local                  # Hosted demo credentials (git-ignored)
+├── DATABASE.md                 # Database restore guide
 ├── DEMO_CREDENTIALS.md         # Demo account passwords (git-ignored)
 ├── index.html
 ├── package.json
