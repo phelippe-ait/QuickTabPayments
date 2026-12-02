@@ -68,6 +68,9 @@ The exported auth data contains the same demo accounts as the hosted project:
 | Manager | `manager@quicktab.demo` | `manager12345` |
 | Kitchen | `kitchen@quicktab.demo` | `kitchen12345` |
 
+It also contains the development and test accounts that created the sample
+orders. The three accounts above are the ones the reviewer needs.
+
 The customer app works as a guest; no account is required.
 
 ## Caveats
@@ -79,8 +82,10 @@ The customer app works as a guest; no account is required.
   three demo users manually in **Authentication → Users** with the passwords
   above, then run `03_app_data.sql`.
 - The export does not include files stored in Supabase Storage (for example,
-  images uploaded through the admin UI). The demo café uses the local
-  `public/menu/*.jpg` assets, so the menu still renders.
+  images uploaded through the admin UI). Several demo items use the local
+  `public/menu/*.jpg` assets; others store absolute Supabase Storage URLs that
+  still resolve while the hosted project is online. For a fully self-contained
+  restore, export the Storage bucket separately.
 - The export contains the `e2e-bistro` test fixture used by Playwright in
   addition to `quicktab-demo-cafe`. It is harmless; the app defaults to
   `quicktab-demo-cafe`.

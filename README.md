@@ -555,9 +555,10 @@ Both files are git-ignored. The submission ZIP includes them, and the companion
 Do **not** publish them: `auth_data.sql` contains password hashes.
 
 The SQL dump does not include files stored in Supabase Storage (for example,
-images uploaded through the admin UI). The demo café uses the local
-`public/menu/*.jpg` assets, so it still renders correctly; storage-backed
-images would need a separate Storage export.
+images uploaded through the admin UI). Several demo items use the local
+`public/menu/*.jpg` assets; others store absolute Supabase Storage URLs that
+still resolve while the hosted project is online. For a fully self-contained
+restore, export the Storage bucket separately.
 
 Both dumps use `--inserts --on-conflict-do-nothing`, so the import is safe to
 re-run. Import order matters: the auth users must exist before the public data
